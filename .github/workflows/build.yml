@@ -1,3 +1,4 @@
+
 name: Build CHStudio APK
 
 on:
@@ -11,6 +12,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Unpack project zip if the repo only contains a zip
+        run: |
+          for z in *.zip; do
+            [ -f "$z" ] || continue
+            echo "Unpacking $z"
+            unzip -o -q "$z"
+          done
+          ls -la
 
       - uses: actions/setup-java@v4
         with:

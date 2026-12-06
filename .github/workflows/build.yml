@@ -21,13 +21,61 @@ jobs:
         with:
           gradle-version: 8.7
 
-      - name: Locate project folder
+      - name: Locate project and repair root Gradle files if missing
         id: proj
         run: |
-          f=$(find . -name settings.gradle.kts -not -path '*/node_modules/*' | head -n 1)
-          if [ -z "$f" ]; then echo "settings.gradle.kts not found in repo"; exit 1; fi
-          d=$(dirname "$f")
+          echo "Repo contents:"; ls -la
+          app_gradle=$(find . -path ./node_modules -prune -o \( -name build.gradle.kts -o -name build.gradle \) -print | xargs grep -l "com.android.application" 2>/dev/null | head -n 1)
+          if [ -z "$app_gradle" ]; then
+            echo "ERROR: the app module (app/build.gradle.kts) is not in the repo. Upload the whole 'app' folder."
+            exit 1
+          fi
+          d=$(dirname "$(dirname "$app_gradle")")
           echo "Project folder: $d"
+
+          if [ ! -f "$d/settings.gradle.kts" ] && [ ! -f "$d/settings.gradle" ]; then
+            echo "settings.gradle.kts missing - creating it"
+            cat > "$d/settings.gradle.kts" <<'EOF'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "CHStudio"
+          include(":app")
+          EOF
+          fi
+
+          if [ ! -f "$d/build.gradle.kts" ] && [ ! -f "$d/build.gradle" ]; then
+            echo "root build.gradle.kts missing - creating it"
+            cat > "$d/build.gradle.kts" <<'EOF'
+          plugins {
+              id("com.android.application") version "8.5.2" apply false
+              id("org.jetbrains.kotlin.android") version "1.9.24" apply false
+          }
+          EOF
+          fi
+
+          if [ ! -f "$d/gradle.properties" ]; then
+            echo "gradle.properties missing - creating it"
+            cat > "$d/gradle.properties" <<'EOF'
+          org.gradle.jvmargs=-Xmx3g -Dfile.encoding=UTF-8
+          org.gradle.caching=true
+          android.useAndroidX=true
+          android.nonTransitiveRClass=true
+          kotlin.code.style=official
+          EOF
+          fi
+
           echo "dir=$d" >> "$GITHUB_OUTPUT"
 
       - name: Build debug APK

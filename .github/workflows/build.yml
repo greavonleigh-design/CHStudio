@@ -21,15 +21,26 @@ jobs:
         with:
           gradle-version: 8.7
 
+      - name: Locate project folder
+        id: proj
+        run: |
+          f=$(find . -name settings.gradle.kts -not -path '*/node_modules/*' | head -n 1)
+          if [ -z "$f" ]; then echo "settings.gradle.kts not found in repo"; exit 1; fi
+          d=$(dirname "$f")
+          echo "Project folder: $d"
+          echo "dir=$d" >> "$GITHUB_OUTPUT"
+
       - name: Build debug APK
+        working-directory: ${{ steps.proj.outputs.dir }}
         run: gradle assembleDebug --stacktrace
 
       - uses: actions/upload-artifact@v4
         with:
           name: CHStudio-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: ${{ steps.proj.outputs.dir }}/app/build/outputs/apk/debug/*.apk
 
       - name: Build release APK (signed if secrets exist, otherwise debug-signed)
+        working-directory: ${{ steps.proj.outputs.dir }}
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           CH_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -45,4 +56,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: CHStudio-release-apk
-          path: app/build/outputs/apk/release/*.apk
+          path: ${{ steps.proj.outputs.dir }}/app/build/outputs/apk/release/*.apk
